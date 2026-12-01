@@ -85,7 +85,7 @@ npm install
 
 Salin `config/config.env.example` jika file contoh tersedia. Jika tidak, buat file `BackEnd-TrustFound/config/config.env` secara manual menggunakan contoh pada bagian [Konfigurasi environment](#konfigurasi-environment). Jangan menaruh kredensial di README atau melakukan commit terhadap file konfigurasi berisi secret.
 
-Jalankan skema dasar dan migration SQL berikut secara berurutan:
+Untuk database yang belum memakai schema terkini, jalankan skema dasar dan migration yang belum diterapkan sesuai urutan:
 
 1. `TrustFound.sql`
 2. `migrations/001_pickup_slots_and_schedule.sql`
@@ -96,6 +96,7 @@ Jalankan skema dasar dan migration SQL berikut secara berurutan:
 7. `migrations/006_simplify_item_availability.sql`
 8. `migrations/007_item_verification_questions.sql`
 9. `migrations/008_verification_question_constraints.sql`
+10. `migrations/009_add_answer_key.sql`
 
 Untuk penggunaan Docker Compose, migration `004` sampai `008` dijalankan otomatis oleh service `database-migrations`. Jalankan:
 
@@ -105,6 +106,8 @@ docker compose logs -f database-migrations
 ```
 
 Service backend hanya akan dimulai setelah service migration selesai dengan sukses. Migration yang sudah tercatat pada tabel `schema_migrations` akan dilewati pada proses berikutnya.
+
+Migration `009_add_answer_key.sql` menambahkan `answer_key VARCHAR(500) NULL` ke `item_verification_question`. Terapkan setelah migration sebelumnya hanya pada database yang belum memiliki kolom tersebut; lewati jika schema database sudah menyertakannya.
 
 Jalankan server:
 
@@ -286,11 +289,33 @@ Alternatif endpoint legacy `POST /api/claims` menerima `item_id` di form body. R
 1. Admin menerima laporan temuan dengan 1–10 pertanyaan: `PATCH /api/admin/items/:id/approve`, body `{"questions":["Sebutkan ciri khusus barang ini."]}`. Laporan hilang dapat diterima tanpa pertanyaan.
 2. Pertanyaan dan penerimaan laporan temuan disimpan dalam satu transaksi; statusnya otomatis menjadi `available`. Laporan hilang menjadi `active`.
 3. Barang temuan lama yang sudah diterima tetapi belum memiliki pertanyaan dapat dilengkapi melalui `PUT /api/admin/items/:id/verification-questions`.
-4. Admin memeriksa jawaban klaim dan memproses keputusan: `PUT /api/admin/claims/:id/process` atau `PATCH /api/claims/:id`.
-5. Mahasiswa memilih slot dari `GET /api/slots?date=YYYY-MM-DD`.
-6. Mahasiswa membuat jadwal melalui `POST /api/schedules` atau `POST /api/claims/:id/schedule`.
-7. Mahasiswa mengambil QR melalui `GET /api/tickets/:claimId` atau `GET /api/v2/claims/:claimId/qr-token`.
-8. Admin BEM memvalidasi QR melalui `POST /api/tickets/validate` atau `POST /api/v2/claims/validate-qr`.
+4. Admin melihat pertanyaan dan answer key melalui `GET /api/admin/items/:id/verification-questions`.
+5. Admin menyimpan atau mengganti answer key melalui `PATCH /api/admin/items/:id/verification-questions/:questionId` dengan body `{"answer_key":"Goresan kecil di dekat pengunci"}`. Kirim `{"answer_key":null}` untuk menghapusnya. Nilai harus berupa teks 1–500 karakter atau `null`.
+6. Kedua endpoint hanya dapat digunakan oleh Admin BEM. Answer key tidak dikembalikan oleh endpoint item publik dan tidak digunakan untuk menyetujui klaim secara otomatis.
+
+Response `GET` berisi `data` berupa array dengan `question_id`, `item_id`, `question_order`, `question_text`, dan `answer_key`. Nilai answer key yang belum diisi adalah `null`; item yang tidak memiliki pertanyaan menghasilkan array kosong. `PATCH` mengembalikan pertanyaan yang diperbarui dalam `data`.
+
+```json
+{
+  "status": "success",
+  "count": 1,
+  "data": [
+    {
+      "question_id": 12,
+      "item_id": 34,
+      "question_order": 1,
+      "question_text": "Apa ciri khusus barang ini?",
+      "answer_key": null
+    }
+  ]
+}
+```
+
+7. Admin memeriksa jawaban klaim dan memproses keputusan: `PUT /api/admin/claims/:id/process` atau `PATCH /api/claims/:id`.
+8. Mahasiswa memilih slot dari `GET /api/slots?date=YYYY-MM-DD`.
+9. Mahasiswa membuat jadwal melalui `POST /api/schedules` atau `POST /api/claims/:id/schedule`.
+10. Mahasiswa mengambil QR melalui `GET /api/tickets/:claimId` atau `GET /api/v2/claims/:claimId/qr-token`.
+11. Admin BEM memvalidasi QR melalui `POST /api/tickets/validate` atau `POST /api/v2/claims/validate-qr`.
 
 Token QR berlaku maksimal 30 menit dan hanya dapat digunakan oleh Admin BEM untuk handover.
 
@@ -342,6 +367,9 @@ Semua endpoint di bawah ini menggunakan prefix `/api`.
 | PATCH | `/admin/items/:id/approve` | Terima laporan |
 | PATCH | `/admin/items/:id/reject` | Tolak laporan |
 | PATCH | `/admin/items/:id/restore` | Pulihkan laporan ditolak |
+| PUT | `/admin/items/:id/verification-questions` | Tambahkan pertanyaan verifikasi pada item lama |
+| GET | `/admin/items/:id/verification-questions` | Lihat pertanyaan dan answer key; Admin BEM |
+| PATCH | `/admin/items/:id/verification-questions/:questionId` | Set, ganti, atau hapus answer key; Admin BEM |
 | GET | `/admin/claims` | Daftar klaim |
 | PUT | `/admin/claims/:id/process` | Setujui/tolak klaim |
 | PATCH | `/claims/:id` | Setujui/tolak klaim legacy |
