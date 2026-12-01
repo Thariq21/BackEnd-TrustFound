@@ -179,6 +179,97 @@ export const configureItemVerificationQuestions = async (req, res) => {
     }
 };
 
+export const getItemVerificationQuestions = async (req, res) => {
+    const itemId = Number(req.params.id);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+        return res.status(400).json({ status: 'error', message: 'A valid item ID is required' });
+    }
+
+    try {
+        const questions = await Item.getVerificationQuestionsForAdmin(itemId);
+        if (questions === undefined) {
+            return res.status(404).json({ status: 'error', message: 'Item not found' });
+        }
+        return res.json({
+            status: 'success',
+            count: questions.length,
+            data: questions
+        });
+    } catch (error) {
+        console.error('Could not get item verification questions:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Could not get item verification questions'
+        });
+    }
+};
+
+export const updateItemVerificationAnswerKey = async (req, res) => {
+    const itemId = Number(req.params.id);
+    const questionId = Number(req.params.questionId);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0 ||
+        !Number.isSafeInteger(questionId) || questionId <= 0) {
+        return res.status(400).json({
+            status: 'error',
+            message: 'Valid item and question IDs are required'
+        });
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(req.body || {}, 'answer_key')) {
+        return res.status(400).json({
+            status: 'error',
+            message: 'Provide answer_key as a string or null'
+        });
+    }
+    const answerKeyValue = req.body.answer_key;
+    if (answerKeyValue !== null && typeof answerKeyValue !== 'string') {
+        return res.status(400).json({
+            status: 'error',
+            message: 'Provide answer_key as a string or null'
+        });
+    }
+    const answerKey = answerKeyValue === null ? null : answerKeyValue.trim();
+    if (answerKey !== null && (!answerKey || answerKey.length > 500)) {
+        return res.status(400).json({
+            status: 'error',
+            message: 'answer_key must contain 1 to 500 characters, or be null to clear it'
+        });
+    }
+
+    try {
+        const question = await Item.setVerificationAnswerKey(itemId, questionId, answerKey);
+        if (!question) {
+            return res.status(404).json({
+                status: 'error',
+                message: 'Verification question not found for this item'
+            });
+        }
+
+        logActivity(
+            { id: req.user.id, role: req.user.role || 'Admin_BEM', name: 'Admin BEM' },
+            'UPDATE_VERIFICATION_ANSWER_KEY',
+            {
+                entity: 'Item',
+                entityId: itemId,
+                details: `Updated answer key for verification question ${questionId}`
+            },
+            req
+        );
+
+        return res.json({
+            status: 'success',
+            message: 'Verification answer key updated',
+            data: question
+        });
+    } catch (error) {
+        console.error('Could not update verification answer key:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Could not update verification answer key'
+        });
+    }
+};
+
 export const rejectItemReport = async (req, res) => {
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';

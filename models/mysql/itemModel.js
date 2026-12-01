@@ -249,6 +249,48 @@ const Item = {
         });
     },
 
+    getVerificationQuestionsForAdmin: async (itemId) => {
+        const [items] = await db.execute(
+            'SELECT item_id FROM item WHERE item_id = ?',
+            [itemId]
+        );
+        if (!items.length) return undefined;
+
+        const [questions] = await db.execute(
+            `SELECT question_id, item_id, question_order, question_text, answer_key
+             FROM item_verification_question
+             WHERE item_id = ?
+             ORDER BY question_order`,
+            [itemId]
+        );
+        return questions;
+    },
+
+    setVerificationAnswerKey: async (itemId, questionId, answerKey) => {
+        const [existing] = await db.execute(
+            `SELECT question_id
+             FROM item_verification_question
+             WHERE item_id = ? AND question_id = ?`,
+            [itemId, questionId]
+        );
+        if (!existing.length) return undefined;
+
+        await db.execute(
+            `UPDATE item_verification_question
+             SET answer_key = ?
+             WHERE item_id = ? AND question_id = ?`,
+            [answerKey, itemId, questionId]
+        );
+
+        const [questions] = await db.execute(
+            `SELECT question_id, item_id, question_order, question_text, answer_key
+             FROM item_verification_question
+             WHERE item_id = ? AND question_id = ?`,
+            [itemId, questionId]
+        );
+        return questions[0];
+    },
+
     findByReporter: async (nim) => {
         const [rows] = await db.execute(
             `SELECT i.*, ${itemDetailsSelect}, c.name AS category_name

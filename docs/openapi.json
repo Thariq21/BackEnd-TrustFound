@@ -4344,6 +4344,42 @@
       }
     },
     "/api/admin/items/{id}/verification-questions": {
+      "get": {
+        "tags": [
+          "Admin - Items"
+        ],
+        "summary": "Get verification questions and answer keys for an item",
+        "description": "Returns question text and answer keys to Admin BEM users only. Answer keys are not exposed by public item endpoints.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification questions returned; data is empty when none are configured"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token"
+          },
+          "403": {
+            "description": "Admin role required"
+          },
+          "404": {
+            "description": "Item not found"
+          }
+        }
+      },
       "put": {
         "tags": [
           "Admin - Items"
@@ -4399,6 +4435,82 @@
           },
           "409": {
             "description": "Item is unavailable or already has verification questions"
+          }
+        }
+      }
+    },
+    "/api/admin/items/{id}/verification-questions/{questionId}": {
+      "patch": {
+        "tags": [
+          "Admin - Items"
+        ],
+        "summary": "Set or clear a verification answer key",
+        "description": "Updates the answer key for a question belonging to the specified item. Send null to clear it. Admin BEM only.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer_key"
+                ],
+                "properties": {
+                  "answer_key": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer key updated; updated question is returned"
+          },
+          "400": {
+            "description": "Invalid IDs or answer_key"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token"
+          },
+          "403": {
+            "description": "Admin role required"
+          },
+          "404": {
+            "description": "Question not found for the specified item"
           }
         }
       }

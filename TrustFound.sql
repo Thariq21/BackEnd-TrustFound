@@ -178,6 +178,7 @@ CREATE TABLE `item_verification_question` (
   `item_id` int(11) NOT NULL,
   `question_order` tinyint(3) unsigned NOT NULL,
   `question_text` varchar(500) NOT NULL,
+  `answer_key` varchar(500) DEFAULT NULL,
   UNIQUE KEY `uq_item_verification_question_order` (`item_id`, `question_order`),
   CONSTRAINT `chk_item_verification_question_order` CHECK (`question_order` BETWEEN 1 AND 10),
   CONSTRAINT `chk_item_verification_question_text` CHECK (char_length(trim(`question_text`)) BETWEEN 1 AND 500)
