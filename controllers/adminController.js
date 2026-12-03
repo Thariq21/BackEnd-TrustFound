@@ -2,6 +2,7 @@ import Item from '../models/mysql/itemModel.js';
 import Claim from '../models/mysql/claimModel.js';
 import Category from '../models/mysql/categoryModel.js';
 import sharp from 'sharp';
+import { moveToPrivateOriginals } from '../middleware/uploadMiddleware.js';
 import { logActivity } from '../utils/logger.js'; 
 import { sendClaimDecisionEmailAsync, broadcastNewItemAsync } from '../services/emailService.js'; 
 import User from '../models/mysql/userModel.js';
@@ -383,7 +384,9 @@ export const createItemAdmin = async (req, res) => {
                 .resize(500)
                 .blur(20)
                 .toFile(blurredPath);
-            
+            // Move the unblurred original out of the public uploads folder.
+            await moveToPrivateOriginals(file.path);
+
             finalImagePath = blurredPath;
         }
 
@@ -559,4 +562,4 @@ export const getDashboardStats = async (req, res) => {
         console.error('Error fetching dashboard stats:', error);
         res.status(500).json({ status: 'error', message: 'Server Error' });
     }
-};
+};

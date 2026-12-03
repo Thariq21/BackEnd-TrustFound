@@ -1,9 +1,10 @@
-import Item from '../models/mysql/itemModel.js';
+import Item, { toPublicItem } from '../models/mysql/itemModel.js';
 import Category from '../models/mysql/categoryModel.js';
 import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
 import { logActivity } from '../utils/logger.js';
+import { moveToPrivateOriginals, sensitiveOriginalsDir } from '../middleware/uploadMiddleware.js';
 
 const getReportFile = (req) =>
     req.file || req.files?.image?.[0] || req.files?.photo?.[0] || null;
@@ -107,6 +108,9 @@ const storeItemReport = async (
 
         if (sensitive && file) {
             await sharp(file.path).resize(500).blur(20).toFile(blurredPath);
+            // Only the blurred copy may stay in the public uploads folder:
+            // the original is reachable by stripping the "blur-" prefix.
+            await moveToPrivateOriginals(file.path);
         }
 
         const normalizedType = String(reportType).toLowerCase();
@@ -162,6 +166,7 @@ const storeItemReport = async (
         if (file) {
             removeUpload(file.path);
             removeUpload(path.join(path.dirname(file.path), `blur-${file.filename}`));
+            removeUpload(path.join(sensitiveOriginalsDir, file.filename));
         }
         console.error('Could not save item report:', error);
         return res.status(500).json({ status: 'error', message: 'Could not save item report' });
@@ -208,7 +213,7 @@ export const getItems = async (req, res) => {
         res.json({ 
             status: 'success',
             count: items.length,
-            data: items 
+            data: items.map(toPublicItem)
         });
     } catch (error) {
         console.error(error);
@@ -220,7 +225,7 @@ export const getItemById = async (req, res) => {
     try {
         const item = await Item.findById(req.params.id);
         if (item && item.report_review_status === 'accepted') {
-            res.json({ status: 'success', data: item });
+            res.json({ status: 'success', data: toPublicItem(item) });
         } else {
             res.status(404).json({ status: 'error', message: 'Item not found' });
         }

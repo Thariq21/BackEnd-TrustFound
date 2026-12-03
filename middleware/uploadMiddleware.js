@@ -52,6 +52,19 @@ const evidenceStorage = multer.diskStorage({
     }
 });
 
+// Unblurred originals of sensitive item photos. Kept out of public/uploads so
+// they cannot be fetched through /uploads; only the blurred copy is public.
+export const sensitiveOriginalsDir = path.join(__dirname, '../private/originals');
+
+export const moveToPrivateOriginals = async (filePath) => {
+    await fs.promises.mkdir(sensitiveOriginalsDir, { recursive: true });
+    const target = path.join(sensitiveOriginalsDir, path.basename(filePath));
+    // copy + unlink instead of rename: the two folders are separate Docker volumes.
+    await fs.promises.copyFile(filePath, target);
+    await fs.promises.unlink(filePath);
+    return target;
+};
+
 export const evidenceUpload = multer({
     storage: evidenceStorage,
     limits,

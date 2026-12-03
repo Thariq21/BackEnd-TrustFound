@@ -25,6 +25,17 @@ const withDisplayStatus = (item) => {
     };
 };
 
+// Fields that identify the reporter or the admin who handled an item.
+// They must never be sent from public (unauthenticated) endpoints.
+const PRIVATE_ITEM_FIELDS = ['finder_nim', 'finder_name', 'manage_nip'];
+
+export const toPublicItem = (item) => {
+    if (!item) return item;
+    const publicItem = { ...item };
+    for (const field of PRIVATE_ITEM_FIELDS) delete publicItem[field];
+    return publicItem;
+};
+
 const itemDetailsSelect = `
     fi.found_location,
     fi.found_date,
@@ -318,7 +329,7 @@ const Item = {
         const items = await Item.findAll('catalog');
         return {
             ...rows[0],
-            recent_items: items.slice(0, 6)
+            recent_items: items.slice(0, 6).map(toPublicItem)
         };
     },
 
