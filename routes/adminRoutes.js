@@ -9,6 +9,8 @@ import {
     processClaim,
     approveItemReport,
     configureItemVerificationQuestions,
+    getItemVerificationQuestions,
+    updateItemVerificationAnswerKey,
     rejectItemReport,
     restoreRejectedItemReport
 } from '../controllers/adminController.js';
@@ -55,6 +57,8 @@ router.post('/items',
 router.put('/items/:id/secure', secureItem); 
 router.patch('/items/:id/approve', approveItemReport);
 router.put('/items/:id/verification-questions', configureItemVerificationQuestions);
+router.get('/items/:id/verification-questions', getItemVerificationQuestions);
+router.patch('/items/:id/verification-questions/:questionId', updateItemVerificationAnswerKey);
 router.patch('/items/:id/reject', rejectItemReport);
 router.patch('/items/:id/restore', restoreRejectedItemReport);
 

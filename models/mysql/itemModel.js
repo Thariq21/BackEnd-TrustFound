@@ -25,6 +25,17 @@ const withDisplayStatus = (item) => {
     };
 };
 
+// Fields that identify the reporter or the admin who handled an item.
+// They must never be sent from public (unauthenticated) endpoints.
+const PRIVATE_ITEM_FIELDS = ['finder_nim', 'finder_name', 'manage_nip'];
+
+export const toPublicItem = (item) => {
+    if (!item) return item;
+    const publicItem = { ...item };
+    for (const field of PRIVATE_ITEM_FIELDS) delete publicItem[field];
+    return publicItem;
+};
+
 const itemDetailsSelect = `
     fi.found_location,
     fi.found_date,
@@ -249,6 +260,48 @@ const Item = {
         });
     },
 
+    getVerificationQuestionsForAdmin: async (itemId) => {
+        const [items] = await db.execute(
+            'SELECT item_id FROM item WHERE item_id = ?',
+            [itemId]
+        );
+        if (!items.length) return undefined;
+
+        const [questions] = await db.execute(
+            `SELECT question_id, item_id, question_order, question_text, answer_key
+             FROM item_verification_question
+             WHERE item_id = ?
+             ORDER BY question_order`,
+            [itemId]
+        );
+        return questions;
+    },
+
+    setVerificationAnswerKey: async (itemId, questionId, answerKey) => {
+        const [existing] = await db.execute(
+            `SELECT question_id
+             FROM item_verification_question
+             WHERE item_id = ? AND question_id = ?`,
+            [itemId, questionId]
+        );
+        if (!existing.length) return undefined;
+
+        await db.execute(
+            `UPDATE item_verification_question
+             SET answer_key = ?
+             WHERE item_id = ? AND question_id = ?`,
+            [answerKey, itemId, questionId]
+        );
+
+        const [questions] = await db.execute(
+            `SELECT question_id, item_id, question_order, question_text, answer_key
+             FROM item_verification_question
+             WHERE item_id = ? AND question_id = ?`,
+            [itemId, questionId]
+        );
+        return questions[0];
+    },
+
     findByReporter: async (nim) => {
         const [rows] = await db.execute(
             `SELECT i.*, ${itemDetailsSelect}, c.name AS category_name
@@ -276,7 +329,7 @@ const Item = {
         const items = await Item.findAll('catalog');
         return {
             ...rows[0],
-            recent_items: items.slice(0, 6)
+            recent_items: items.slice(0, 6).map(toPublicItem)
         };
     },
 

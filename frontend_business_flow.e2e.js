@@ -168,7 +168,8 @@ async function verifySchema() {
         ['claim', 'evidence_path'],
         ['claim', 'review_note'],
         ['claim', 'scheduled_date'],
-        ['pickup_slot', 'slot_date']
+        ['pickup_slot', 'slot_date'],
+        ['item_verification_question', 'answer_key']
     ];
     for (const [table, column] of requiredColumns) {
         const [rows] = await connection.execute(
@@ -176,7 +177,7 @@ async function verifySchema() {
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
             [databaseName, table, column]
         );
-        assert.equal(rows.length, 1, `Missing ${table}.${column}; apply migrations 001-005 to the disposable database.`);
+        assert.equal(rows.length, 1, `Missing ${table}.${column}; apply the required migrations to the disposable database.`);
     }
     for (const column of ['found_location', 'found_date', 'report_time']) {
         const [rows] = await connection.execute(
@@ -383,9 +384,54 @@ async function run() {
     assert.equal(approvedFound.data?.claim_questions?.length, 2);
     assert.equal(approvedLost.data?.report_review_status, 'accepted');
     assert.equal(approvedLost.data?.status, 'active', 'Accepted lost reports remain active reports, not available items');
+    const adminQuestions = await request(
+        `/api/admin/items/${foundId}/verification-questions`,
+        { token: adminToken }
+    );
+    assert.equal(adminQuestions.data?.length, 2);
+    assert.equal(adminQuestions.data[0]?.answer_key, null);
+    await request(`/api/admin/items/${foundId}/verification-questions`, {
+        token: studentToken,
+        expected: 403
+    });
+    await request(`/api/admin/items/${foundId}/verification-questions/${adminQuestions.data[0].question_id}`, {
+        method: 'PATCH',
+        token: studentToken,
+        body: { answer_key: 'must be admin-only' },
+        expected: 403
+    });
+    await request(`/api/admin/items/${foundId}/verification-questions/${adminQuestions.data[0].question_id}`, {
+        method: 'PATCH',
+        token: adminToken,
+        body: {},
+        expected: 400
+    });
+    const answerKey = `${marker}-answer-key`;
+    const savedAnswerKey = await request(
+        `/api/admin/items/${foundId}/verification-questions/${adminQuestions.data[0].question_id}`,
+        {
+            method: 'PATCH',
+            token: adminToken,
+            body: { answer_key: answerKey }
+        }
+    );
+    assert.equal(savedAnswerKey.data?.answer_key, answerKey);
+    const updatedAdminQuestions = await request(
+        `/api/admin/items/${foundId}/verification-questions`,
+        { token: adminToken }
+    );
+    assert.equal(updatedAdminQuestions.data[0]?.answer_key, answerKey);
+    await request(`/api/admin/items/${lostId}/verification-questions/${adminQuestions.data[0].question_id}`, {
+        method: 'PATCH',
+        token: adminToken,
+        body: { answer_key: `${marker}-cross-item` },
+        expected: 404
+    });
     const acceptedCatalog = await request(`/api/items?search=${encodeURIComponent(marker)}&category=general`);
     assert.ok(acceptedCatalog.data?.some((item) => String(item.item_id) === String(foundId)));
     assert.ok(acceptedCatalog.data?.some((item) => String(item.item_id) === String(lostId)));
+    const publicFoundItem = await request(`/api/items/${foundId}`);
+    assert.ok(!JSON.stringify(publicFoundItem).includes(answerKey), 'Public item details must not expose answer keys');
     await request(`/api/items/${lostId}/claims`, {
         method: 'POST',
         token: studentToken,
