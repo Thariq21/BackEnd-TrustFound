@@ -8,15 +8,28 @@ import { sendClaimDecisionEmailAsync, broadcastNewItemAsync } from '../services/
 import User from '../models/mysql/userModel.js';
 import ActivityLog from '../models/mongo/activityLog.js';
 
+const HINT_MAX_LENGTH = 255;
+
+// Pertanyaan boleh dikirim sebagai string atau { question, hint }.
+// Hasilnya selalu [{ question, hint }] dengan hint null bila kosong.
 const parseVerificationQuestions = (value) => {
     if (!Array.isArray(value) || value.length < 1 || value.length > 10) {
         return { error: 'Provide between 1 and 10 verification questions' };
     }
-    const questions = value.map((question) =>
-        typeof question === 'string' ? question.trim() : ''
-    );
-    if (questions.some((question) => !question || question.length > 500)) {
+    const questions = value.map((entry) => {
+        const question = typeof entry === 'string'
+            ? entry.trim()
+            : typeof entry?.question === 'string' ? entry.question.trim() : '';
+        const rawHint = typeof entry === 'object' && typeof entry?.hint === 'string'
+            ? entry.hint.trim()
+            : '';
+        return { question, hint: rawHint || null };
+    });
+    if (questions.some(({ question }) => !question || question.length > 500)) {
         return { error: 'Each verification question must contain 1 to 500 characters' };
+    }
+    if (questions.some(({ hint }) => hint && hint.length > HINT_MAX_LENGTH)) {
+        return { error: `Kisi-kisi maksimal ${HINT_MAX_LENGTH} karakter` };
     }
     return { questions };
 };
@@ -216,29 +229,44 @@ export const updateItemVerificationAnswerKey = async (req, res) => {
         });
     }
 
-    if (!Object.prototype.hasOwnProperty.call(req.body || {}, 'answer_key')) {
+    const body = req.body || {};
+    const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+    if (!has('answer_key') && !has('hint')) {
         return res.status(400).json({
             status: 'error',
-            message: 'Provide answer_key as a string or null'
-        });
-    }
-    const answerKeyValue = req.body.answer_key;
-    if (answerKeyValue !== null && typeof answerKeyValue !== 'string') {
-        return res.status(400).json({
-            status: 'error',
-            message: 'Provide answer_key as a string or null'
-        });
-    }
-    const answerKey = answerKeyValue === null ? null : answerKeyValue.trim();
-    if (answerKey !== null && (!answerKey || answerKey.length > 500)) {
-        return res.status(400).json({
-            status: 'error',
-            message: 'answer_key must contain 1 to 500 characters, or be null to clear it'
+            message: 'Provide answer_key and/or hint as a string or null'
         });
     }
 
+    const updates = {};
+    if (has('answer_key')) {
+        const value = body.answer_key;
+        if (value !== null && typeof value !== 'string') {
+            return res.status(400).json({ status: 'error', message: 'Provide answer_key as a string or null' });
+        }
+        const answerKey = value === null ? null : value.trim();
+        if (answerKey !== null && (!answerKey || answerKey.length > 500)) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'answer_key must contain 1 to 500 characters, or be null to clear it'
+            });
+        }
+        updates.answer_key = answerKey;
+    }
+    if (has('hint')) {
+        const value = body.hint;
+        if (value !== null && typeof value !== 'string') {
+            return res.status(400).json({ status: 'error', message: 'Kisi-kisi harus berupa teks atau null' });
+        }
+        const hint = value === null ? null : value.trim() || null;
+        if (hint && hint.length > HINT_MAX_LENGTH) {
+            return res.status(400).json({ status: 'error', message: `Kisi-kisi maksimal ${HINT_MAX_LENGTH} karakter` });
+        }
+        updates.hint = hint;
+    }
+
     try {
-        const question = await Item.setVerificationAnswerKey(itemId, questionId, answerKey);
+        const question = await Item.updateVerificationQuestion(itemId, questionId, updates);
         if (!question) {
             return res.status(404).json({
                 status: 'error',
@@ -246,27 +274,28 @@ export const updateItemVerificationAnswerKey = async (req, res) => {
             });
         }
 
+        const changed = Object.keys(updates).map((key) => (key === 'hint' ? 'kisi-kisi' : 'answer key')).join(' & ');
         logActivity(
             { id: req.user.id, role: req.user.role || 'Admin_BEM', name: 'Admin BEM' },
-            'UPDATE_VERIFICATION_ANSWER_KEY',
+            has('hint') ? 'UPDATE_VERIFICATION_HINT' : 'UPDATE_VERIFICATION_ANSWER_KEY',
             {
                 entity: 'Item',
                 entityId: itemId,
-                details: `Updated answer key for verification question ${questionId}`
+                details: `Updated ${changed} for verification question ${questionId}`
             },
             req
         );
 
         return res.json({
             status: 'success',
-            message: 'Verification answer key updated',
+            message: 'Verification question updated',
             data: question
         });
     } catch (error) {
-        console.error('Could not update verification answer key:', error);
+        console.error('Could not update verification question:', error);
         return res.status(500).json({
             status: 'error',
-            message: 'Could not update verification answer key'
+            message: 'Could not update verification question'
         });
     }
 };

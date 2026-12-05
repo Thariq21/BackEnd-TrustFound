@@ -36,6 +36,10 @@ export const toPublicItem = (item) => {
     return publicItem;
 };
 
+// Pertanyaan verifikasi bisa berupa string (format lama) atau { question, hint }.
+const questionText = (entry) => (typeof entry === 'string' ? entry : entry?.question);
+const questionHint = (entry) => (typeof entry === 'string' ? null : entry?.hint || null);
+
 const itemDetailsSelect = `
     fi.found_location,
     fi.found_date,
@@ -252,13 +256,19 @@ const Item = {
         const [rows] = await db.execute(query, [id]);
         if (!rows[0]) return undefined;
         const [questions] = await db.execute(
-            `SELECT question_text FROM item_verification_question
+            `SELECT question_order, question_text, hint FROM item_verification_question
              WHERE item_id = ? ORDER BY question_order`,
             [id]
         );
         return withDisplayStatus({
             ...rows[0],
-            claim_questions: questions.map(({ question_text }) => question_text)
+            claim_questions: questions.map(({ question_text }) => question_text),
+            // Kisi-kisi aman untuk pengklaim; answer_key tidak pernah dikirim di sini.
+            claim_question_details: questions.map(({ question_order, question_text, hint }) => ({
+                order: question_order,
+                question: question_text,
+                hint: hint || null
+            }))
         });
     },
 
@@ -270,7 +280,7 @@ const Item = {
         if (!items.length) return undefined;
 
         const [questions] = await db.execute(
-            `SELECT question_id, item_id, question_order, question_text, answer_key
+            `SELECT question_id, item_id, question_order, question_text, answer_key, hint
              FROM item_verification_question
              WHERE item_id = ?
              ORDER BY question_order`,
@@ -279,7 +289,8 @@ const Item = {
         return questions;
     },
 
-    setVerificationAnswerKey: async (itemId, questionId, answerKey) => {
+    // updates: { answer_key?, hint? } — hanya kolom yang dikirim yang diubah.
+    updateVerificationQuestion: async (itemId, questionId, updates = {}) => {
         const [existing] = await db.execute(
             `SELECT question_id
              FROM item_verification_question
@@ -288,21 +299,29 @@ const Item = {
         );
         if (!existing.length) return undefined;
 
-        await db.execute(
-            `UPDATE item_verification_question
-             SET answer_key = ?
-             WHERE item_id = ? AND question_id = ?`,
-            [answerKey, itemId, questionId]
+        const columns = ['answer_key', 'hint'].filter((key) =>
+            Object.prototype.hasOwnProperty.call(updates, key)
         );
+        if (columns.length) {
+            await db.execute(
+                `UPDATE item_verification_question
+                 SET ${columns.map((column) => `${column} = ?`).join(', ')}
+                 WHERE item_id = ? AND question_id = ?`,
+                [...columns.map((column) => updates[column]), itemId, questionId]
+            );
+        }
 
         const [questions] = await db.execute(
-            `SELECT question_id, item_id, question_order, question_text, answer_key
+            `SELECT question_id, item_id, question_order, question_text, answer_key, hint
              FROM item_verification_question
              WHERE item_id = ? AND question_id = ?`,
             [itemId, questionId]
         );
         return questions[0];
     },
+
+    setVerificationAnswerKey: async (itemId, questionId, answerKey) =>
+        Item.updateVerificationQuestion(itemId, questionId, { answer_key: answerKey }),
 
     findByReporter: async (nim) => {
         const [rows] = await db.execute(
@@ -407,9 +426,9 @@ const Item = {
                 );
                 for (const [index, question] of questions.entries()) {
                     await connection.execute(
-                        `INSERT INTO item_verification_question (item_id, question_order, question_text)
-                         VALUES (?, ?, ?)`,
-                        [itemId, index + 1, question]
+                        `INSERT INTO item_verification_question (item_id, question_order, question_text, hint)
+                         VALUES (?, ?, ?, ?)`,
+                        [itemId, index + 1, questionText(question), questionHint(question)]
                     );
                 }
             }
@@ -467,9 +486,9 @@ const Item = {
 
             for (const [index, question] of questions.entries()) {
                 await connection.execute(
-                    `INSERT INTO item_verification_question (item_id, question_order, question_text)
-                     VALUES (?, ?, ?)`,
-                    [itemId, index + 1, question]
+                    `INSERT INTO item_verification_question (item_id, question_order, question_text, hint)
+                     VALUES (?, ?, ?, ?)`,
+                    [itemId, index + 1, questionText(question), questionHint(question)]
                 );
             }
             await connection.commit();
