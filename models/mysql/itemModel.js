@@ -185,12 +185,14 @@ const Item = {
                 u.full_name as reporter_name,
                 u.nim as reporter_nim,
                 a.full_name as manage_admin_name,
+                ra.full_name as reviewer_name,
                 (SELECT COUNT(*) FROM item_verification_question ivq WHERE ivq.item_id = i.item_id) AS claim_question_count
             FROM item i
             ${itemDetailsJoins}
             LEFT JOIN category c ON i.category_id = c.category_id
             LEFT JOIN general_user u ON i.finder_nim = u.nim
             LEFT JOIN admin a ON i.manage_nip = a.nip
+            LEFT JOIN admin ra ON i.reviewed_by = ra.nip
             WHERE 1=1
         `;
         

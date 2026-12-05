@@ -1,4 +1,5 @@
 import ActivityLog from '../models/mongo/activityLog.js';
+import { getClientIp } from './clientIp.js';
 
 /**
  * Mencatat aktivitas ke MongoDB
@@ -15,8 +16,8 @@ export const logActivity = async (actor, action, target, req, extraMeta = {}) =>
             action,
             target,
             metadata: {
-                ip_address: req.ip,
-                user_agent: req.get('User-Agent'),
+                ip_address: getClientIp(req),
+                user_agent: req?.get?.('User-Agent'),
                 ...extraMeta
             }
         });

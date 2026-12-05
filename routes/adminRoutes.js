@@ -19,7 +19,11 @@ import { createSlot, deactivateSlot, getAdminSlots, updateSlot } from '../contro
 import { protect, adminOnly } from '../middleware/authMiddleware.js';
 import upload from '../middleware/uploadMiddleware.js'; // Import upload handler
 import { validate, itemValidation } from '../middleware/validation.js'; // Import validator
-import { generateMonthlyReport } from '../controllers/reportController.js'; //
+import {
+    generateMonthlyReport,
+    generateAnnualReport,
+    getReportSummary
+} from '../controllers/reportController.js'; //
 
 const router = express.Router();
 
@@ -71,8 +75,11 @@ router.put('/claims/:id/process', processClaim);
 router.get('/logs', getLogs);
 
 // --- Reports ---
-// Endpoint untuk download laporan bulanan (PDF)
-// Query params: ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+// Ringkasan per bulan untuk grafik dasbor: ?year=YYYY
+router.get('/reports/summary', getReportSummary);
+// Unduh laporan bulanan (PDF): ?month=YYYY-MM atau ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
 router.get('/reports/monthly', generateMonthlyReport);
+// Unduh Laporan Tahunan (PDF, agregasi 12 bulan): ?year=YYYY
+router.get('/reports/annual', generateAnnualReport);
 
 export default router;

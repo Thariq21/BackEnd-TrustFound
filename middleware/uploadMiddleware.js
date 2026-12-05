@@ -31,7 +31,7 @@ const fileFilter = (req, file, cb) => {
     const extname = /\.(jpe?g|png)$/i.test(path.extname(file.originalname));
     const mimetype = ['image/jpeg', 'image/png'].includes(file.mimetype);
     if (extname && mimetype) return cb(null, true);
-    return cb(new Error('Only JPG and PNG images are allowed'));
+    return cb(new Error('Foto harus berformat JPG atau PNG'));
 };
 
 const limits = {

@@ -62,7 +62,7 @@ const storeItemReport = async (
     } = body;
 
     if (!file && !intake) {
-        return res.status(400).json({ status: 'error', message: 'A JPG or PNG photo is required' });
+        return res.status(400).json({ status: 'error', message: 'Foto barang wajib diunggah (JPG atau PNG, maksimal 5 MB)' });
     }
     const reportLocation = reportType === 'lost'
         ? lost_location || location
@@ -86,7 +86,7 @@ const storeItemReport = async (
         removeUpload(file?.path);
         return res.status(400).json({
             status: 'error',
-            message: 'Name, location, and a valid YYYY-MM-DD report date are required'
+            message: 'Nama barang, lokasi, dan tanggal (format YYYY-MM-DD) wajib diisi dengan benar'
         });
     }
 
@@ -94,7 +94,7 @@ const storeItemReport = async (
         const category = await getCategory(body);
         if (!category) {
             removeUpload(file?.path);
-            return res.status(400).json({ status: 'error', message: 'A valid category is required' });
+            return res.status(400).json({ status: 'error', message: 'Kategori barang tidak valid' });
         }
 
         const sensitive = Boolean(Number(category.default_sensitive));

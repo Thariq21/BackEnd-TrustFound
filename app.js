@@ -35,6 +35,11 @@ dotenv.config({ path: "./config/config.env" });
 
 const app = express();
 
+// Aplikasi berjalan di belakang reverse proxy (cloudflared -> nginx-proxy -> backend).
+// Percayai proxy di jaringan privat/loopback agar req.ip berisi IP asli klien
+// dari header X-Forwarded-For, bukan IP internal Docker.
+app.set("trust proxy", process.env.TRUST_PROXY || "loopback, linklocal, uniquelocal");
+
 // --- Konfigurasi __dirname untuk ES Modules ---
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,12 +133,12 @@ app.use((err, req, res, next) => {
     return res.status(status).json({
       status: "error",
       message: err.code === "LIMIT_FILE_SIZE"
-        ? "Image must be 5 MB or smaller"
+        ? "Ukuran foto maksimal 5 MB"
         : err.message,
     });
   }
-  if (err.message === "Only JPG and PNG images are allowed") {
-    return res.status(400).json({ status: "error", message: "Only JPG and PNG images are allowed" });
+  if (err.message === "Foto harus berformat JPG atau PNG") {
+    return res.status(400).json({ status: "error", message: err.message });
   }
   const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   res.status(statusCode);

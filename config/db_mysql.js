@@ -21,7 +21,11 @@ async function connectMySQL() {
             database: process.env.DB_NAME,
             waitForConnections: true,
             connectionLimit: 10,
-            queueLimit: 0
+            queueLimit: 0,
+            // Kolom DATE dikembalikan apa adanya (YYYY-MM-DD) agar tidak bergeser zona waktu,
+            // DATETIME/TIMESTAMP dibaca sebagai UTC (server DB berjalan di UTC).
+            dateStrings: ['DATE'],
+            timezone: 'Z'
         });
 
         try {
