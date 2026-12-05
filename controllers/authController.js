@@ -8,9 +8,25 @@ import { logActivity } from '../utils/logger.js';
 dotenv.config({ path: './config/config.env' });
 
 // Helper to generate JWT
+// Sesi login berlaku 10 menit (bisa diubah lewat SESSION_IDLE_MINUTES).
+// Token diperpanjang lewat POST /api/auth/refresh selama pengguna masih aktif,
+// sehingga sesi berakhir bila 10 menit tanpa interaksi.
+export const SESSION_MINUTES = Number(process.env.SESSION_IDLE_MINUTES || 10);
+
 const generateToken = (id, role) => {
     return jwt.sign({ id, role }, process.env.JWT_SECRET, {
-        expiresIn: '1h',
+        expiresIn: `${SESSION_MINUTES}m`,
+    });
+};
+
+// @desc    Perpanjang sesi untuk pengguna yang masih aktif
+// @route   POST /api/auth/refresh (butuh token yang masih berlaku)
+export const refreshSession = (req, res) => {
+    const { id, role } = req.user;
+    return res.json({
+        status: 'success',
+        token: generateToken(id, role),
+        expires_in_seconds: SESSION_MINUTES * 60,
     });
 };
 

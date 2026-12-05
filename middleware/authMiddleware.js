@@ -14,8 +14,15 @@ const protect = async (req, res, next) => {
         req.user = jwt.verify(match[1], process.env.JWT_SECRET);
         return next();
     } catch (error) {
-        console.error('Bearer token verification failed:', error.message);
-        return res.status(401).json({ status: 'error', message: 'Not authorized, token failed' });
+        const expired = error.name === 'TokenExpiredError';
+        if (!expired) console.error('Bearer token verification failed:', error.message);
+        return res.status(401).json({
+            status: 'error',
+            code: expired ? 'SESSION_EXPIRED' : 'INVALID_TOKEN',
+            message: expired
+                ? 'Sesi Anda berakhir. Silakan masuk kembali.'
+                : 'Not authorized, token failed'
+        });
     }
 };
 
