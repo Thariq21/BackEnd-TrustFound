@@ -22,6 +22,7 @@ import profileRoutes from "./routes/profileRoutes.js";
 import homeRoutes from "./routes/homeRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import intakeRoutes from "./routes/intakeRoutes.js";
+import kategoriSaranRoutes from "./routes/kategoriSaranRoutes.js";
 
 // --- IMPORT CRON JOB ---
 import initCronJobs from "./services/cronService.js";
@@ -76,6 +77,7 @@ app.use("/api/tickets", ticketRoutes);
 app.use("/api/intake", intakeRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/categories", categoryRoutes);
+app.use("/api/kategori", kategoriSaranRoutes); // saran kategori dari layanan AI auto-kategori
 
 // --- V2 Routes ---
 app.use("/api/v2/claims", claimV2Routes);

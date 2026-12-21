@@ -29,7 +29,8 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "test:e2e:frontend": "node frontend_business_flow.e2e.js"
+    "test:e2e:frontend": "node frontend_business_flow.e2e.js",
+    "test:kategori": "node --test --test-concurrency=1 tests/kategoriSaran.test.js"
   },
   "keywords": [],
   "author": "",
